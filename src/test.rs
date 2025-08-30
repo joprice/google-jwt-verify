@@ -37,7 +37,7 @@ struct TestKeyProvider;
 
 #[cfg(feature = "blocking")]
 impl KeyProvider for TestKeyProvider {
-    fn get_key(&mut self, key_id: &str) -> Result<Option<JsonWebKey>, ()> {
+    fn get_key(&mut self, key_id: &str) -> Result<Option<JsonWebKey>, Error> {
         let set: JsonWebKeySet = serde_json::from_str(JWKS).unwrap();
         Ok(set.get_key(key_id))
     }
@@ -46,7 +46,7 @@ impl KeyProvider for TestKeyProvider {
 #[cfg(feature = "async")]
 #[async_trait]
 impl AsyncKeyProvider for TestKeyProvider {
-    async fn get_key_async(&mut self, key_id: &str) -> Result<Option<JsonWebKey>, ()> {
+    async fn get_key_async(&mut self, key_id: &str) -> Result<Option<JsonWebKey>, Error> {
         let set: JsonWebKeySet = serde_json::from_str(JWKS).unwrap();
         Ok(set.get_key(key_id))
     }
@@ -66,8 +66,8 @@ pub fn decode_keys() {
 #[cfg(feature = "blocking")]
 #[test]
 pub fn test_client() {
-    let client = ClientBlocking::new_with_provider(
-        "37772117408-qjqo9hca513pdcunumt7gk08ii6te8is.apps.googleusercontent.com",
+    let client = GenericClientBlocking::new_with_provider(
+        vec!["37772117408-qjqo9hca513pdcunumt7gk08ii6te8is.apps.googleusercontent.com".to_owned()],
         TestKeyProvider,
     );
 
@@ -77,7 +77,10 @@ pub fn test_client() {
 #[cfg(feature = "blocking")]
 #[test]
 pub fn test_client_invalid_client_id() {
-    let client = ClientBlocking::new_with_provider("invalid client id", TestKeyProvider);
+    let client = GenericClientBlocking::new_with_provider(
+        vec!["invalid client id".to_owned()],
+        TestKeyProvider,
+    );
     let result = client.verify_token(TOKEN).map(|_| ());
     assert_eq!(result, Err(Error::InvalidToken("invalid audience")))
 }
@@ -86,7 +89,8 @@ pub fn test_client_invalid_client_id() {
 #[test]
 pub fn test_id_token() {
     let client =
-        ClientBlocking::new_with_provider(AUDIENCE, TestKeyProvider).unsafe_ignore_expiration();
+        GenericClientBlocking::new_with_provider(vec![AUDIENCE.to_owned()], TestKeyProvider)
+            .unsafe_ignore_expiration();
     let id_token = client
         .verify_id_token(TOKEN)
         .expect("id token should be valid");
@@ -115,7 +119,7 @@ async fn decode_keys_async() {
 #[tokio::test]
 async fn test_client_async() {
     let client = GenericClientAsync::new_with_provider(
-        "37772117408-qjqo9hca513pdcunumt7gk08ii6te8is.apps.googleusercontent.com",
+        vec!["37772117408-qjqo9hca513pdcunumt7gk08ii6te8is.apps.googleusercontent.com".to_owned()],
         TestKeyProvider,
     );
 
@@ -128,7 +132,10 @@ async fn test_client_async() {
 #[cfg(feature = "async")]
 #[tokio::test]
 async fn test_client_invalid_client_id_async() {
-    let client = GenericClientAsync::new_with_provider("invalid client id", TestKeyProvider);
+    let client = GenericClientAsync::new_with_provider(
+        vec!["invalid client id".to_owned()],
+        TestKeyProvider,
+    );
     let result = client.verify_token_async(TOKEN).await.map(|_| ());
     assert_eq!(result, Err(Error::InvalidToken("invalid audience")))
 }
@@ -136,8 +143,8 @@ async fn test_client_invalid_client_id_async() {
 #[cfg(feature = "async")]
 #[tokio::test]
 async fn test_id_token_async() {
-    let client =
-        GenericClientAsync::new_with_provider(AUDIENCE, TestKeyProvider).unsafe_ignore_expiration();
+    let client = GenericClientAsync::new_with_provider(vec![AUDIENCE.to_owned()], TestKeyProvider)
+        .unsafe_ignore_expiration();
 
     let id_token = client
         .verify_id_token_async(TOKEN)

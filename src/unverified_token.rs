@@ -22,7 +22,7 @@ where
     pub fn validate(
         token_string: &str,
         check_expiration: bool,
-        client_id: &str,
+        client_ids: &[String],
     ) -> Result<Self, Error> {
         let mut segments = token_string.split('.');
         let encoded_header = segments
@@ -36,11 +36,11 @@ where
             .ok_or(Error::InvalidToken("invalid signature"))?;
 
         let header: Header = serde_json::from_slice(&base64_decode(encoded_header)?)?;
-        let signed_body = format!("{}.{}", encoded_header, encoded_payload);
+        let signed_body = format!("{encoded_header}.{encoded_payload}");
         let signature = base64_decode(encoded_signature)?;
         let payload = base64_decode(encoded_payload)?;
         let claims: RequiredClaims = serde_json::from_slice(&payload)?;
-        if claims.get_audience() != client_id {
+        if !client_ids.contains(claims.get_audience()) {
             return Err(Error::InvalidToken("invalid audience"));
         }
         let issuer = claims.get_issuer();
@@ -82,7 +82,7 @@ impl<P> UnverifiedToken<P> {
         let key_id = self.header.key_id.clone();
         self.verify_with_key(key_provider.get_key_async(&key_id).await)
     }
-    fn verify_with_key(self, key: Result<Option<JsonWebKey>, ()>) -> Result<Token<P>, Error> {
+    fn verify_with_key(self, key: Result<Option<JsonWebKey>, Error>) -> Result<Token<P>, Error> {
         let key = match key {
             Ok(Some(key)) => key,
             Ok(None) => return Err(Error::InvalidToken("missing json web key")),

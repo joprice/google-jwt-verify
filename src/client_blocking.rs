@@ -7,18 +7,16 @@ use serde::Deserialize;
 use std::sync::Arc;
 use std::sync::Mutex;
 
-pub type ClientBlocking = GenericClientBlocking<GoogleKeyProvider>;
-
 pub struct GenericClientBlocking<T> {
-    client_id: String,
+    client_ids: Vec<String>,
     key_provider: Arc<Mutex<T>>,
     check_expiration: bool,
 }
 
 impl<KP: Default> GenericClientBlocking<KP> {
-    pub fn new(client_id: &str) -> Self {
+    pub fn new(client_ids: Vec<String>) -> Self {
         Self {
-            client_id: client_id.to_owned(),
+            client_ids,
             key_provider: Arc::new(Mutex::new(KP::default())),
             check_expiration: true,
         }
@@ -26,9 +24,9 @@ impl<KP: Default> GenericClientBlocking<KP> {
 }
 
 impl<KP> GenericClientBlocking<KP> {
-    pub fn new_with_provider(client_id: &str, provider: KP) -> Self {
+    pub fn new_with_provider(client_ids: Vec<String>, provider: KP) -> Self {
         GenericClientBlocking {
-            client_id: client_id.to_string(),
+            client_ids,
             key_provider: Arc::new(Mutex::new(provider)),
             check_expiration: true,
         }
@@ -46,7 +44,7 @@ impl<KP: KeyProvider> GenericClientBlocking<KP> {
         for<'a> P: Deserialize<'a>,
     {
         let unverified_token =
-            UnverifiedToken::<P>::validate(token_string, self.check_expiration, &self.client_id)?;
+            UnverifiedToken::<P>::validate(token_string, self.check_expiration, &self.client_ids)?;
         let mut key_provider = self.key_provider.lock().map_err(|_| Error::MutexPoisoned)?;
         unverified_token.verify(&mut *key_provider)
     }

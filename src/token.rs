@@ -52,8 +52,8 @@ impl RequiredClaims {
         self.subject.clone()
     }
 
-    pub fn get_audience(&self) -> String {
-        self.audience.clone()
+    pub fn get_audience(&self) -> &String {
+        &self.audience
     }
 
     pub fn get_android_audience(&self) -> String {

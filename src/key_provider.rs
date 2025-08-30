@@ -1,5 +1,6 @@
 use crate::jwk::JsonWebKey;
 use crate::jwk::JsonWebKeySet;
+use crate::Error;
 #[cfg(feature = "async")]
 use async_trait::async_trait;
 use headers::{Header, HeaderMap};
@@ -10,13 +11,13 @@ const GOOGLE_CERT_URL: &str = "https://www.googleapis.com/oauth2/v3/certs";
 
 #[cfg(feature = "blocking")]
 pub trait KeyProvider {
-    fn get_key(&mut self, key_id: &str) -> Result<Option<JsonWebKey>, ()>;
+    fn get_key(&mut self, key_id: &str) -> Result<Option<JsonWebKey>, Error>;
 }
 
 #[cfg(feature = "async")]
 #[async_trait]
 pub trait AsyncKeyProvider {
-    async fn get_key_async(&mut self, key_id: &str) -> Result<Option<JsonWebKey>, ()>;
+    async fn get_key_async(&mut self, key_id: &str) -> Result<Option<JsonWebKey>, Error>;
 }
 
 pub struct GoogleKeyProvider {
@@ -34,7 +35,11 @@ impl Default for GoogleKeyProvider {
 }
 
 impl GoogleKeyProvider {
-    fn process_response(&mut self, headers: &HeaderMap, text: &str) -> Result<&JsonWebKeySet, ()> {
+    fn process_response(
+        &mut self,
+        headers: &HeaderMap,
+        text: &str,
+    ) -> Result<&JsonWebKeySet, Error> {
         let mut expiration_time = None;
         let x = headers.get_all(CACHE_CONTROL);
         if let Ok(cache_header) = headers::CacheControl::decode(&mut x.iter()) {
@@ -42,7 +47,7 @@ impl GoogleKeyProvider {
                 expiration_time = Some(Instant::now() + max_age);
             }
         }
-        let key_set = serde_json::from_str(text).map_err(|_| ())?;
+        let key_set = serde_json::from_str(text)?;
         if let Some(expiration_time) = expiration_time {
             self.cached = Some(key_set);
             self.expiration_time = expiration_time;
@@ -51,24 +56,21 @@ impl GoogleKeyProvider {
     }
 
     #[cfg(feature = "blocking")]
-    pub fn download_keys(&mut self) -> Result<&JsonWebKeySet, ()> {
-        let result = reqwest::blocking::get(GOOGLE_CERT_URL).map_err(|_| ())?;
-        self.process_response(&result.headers().clone(), &result.text().map_err(|_| ())?)
+    pub fn download_keys(&mut self) -> Result<&JsonWebKeySet, Error> {
+        let result = reqwest::blocking::get(GOOGLE_CERT_URL)?;
+        self.process_response(&result.headers().clone(), &result.text()?)
     }
 
     #[cfg(feature = "async")]
-    async fn download_keys_async(&mut self) -> Result<&JsonWebKeySet, ()> {
-        let result = reqwest::get(GOOGLE_CERT_URL).await.map_err(|_| ())?;
-        self.process_response(
-            &result.headers().clone(),
-            &result.text().await.map_err(|_| ())?,
-        )
+    async fn download_keys_async(&mut self) -> Result<&JsonWebKeySet, Error> {
+        let result = reqwest::get(GOOGLE_CERT_URL).await?;
+        self.process_response(&result.headers().clone(), &result.text().await?)
     }
 }
 
 #[cfg(feature = "blocking")]
 impl KeyProvider for GoogleKeyProvider {
-    fn get_key(&mut self, key_id: &str) -> Result<Option<JsonWebKey>, ()> {
+    fn get_key(&mut self, key_id: &str) -> Result<Option<JsonWebKey>, Error> {
         if let Some(ref cached_keys) = self.cached {
             if self.expiration_time > Instant::now() {
                 return Ok(cached_keys.get_key(key_id));
@@ -81,7 +83,7 @@ impl KeyProvider for GoogleKeyProvider {
 #[cfg(feature = "async")]
 #[async_trait]
 impl AsyncKeyProvider for GoogleKeyProvider {
-    async fn get_key_async(&mut self, key_id: &str) -> Result<Option<JsonWebKey>, ()> {
+    async fn get_key_async(&mut self, key_id: &str) -> Result<Option<JsonWebKey>, Error> {
         if let Some(ref cached_keys) = self.cached {
             if self.expiration_time > Instant::now() {
                 return Ok(cached_keys.get_key(key_id));
@@ -101,11 +103,12 @@ pub fn test_google_provider() {
 
 #[cfg(all(test, feature = "async"))]
 mod async_test {
-    use super::{AsyncKeyProvider, GoogleKeyProvider};
+    use super::{AsyncKeyProvider, Error, GoogleKeyProvider};
     #[tokio::test]
-    async fn test_google_provider_async() {
+    async fn test_google_provider_async() -> Result<(), Error> {
         let mut provider = GoogleKeyProvider::default();
-        assert!(provider.get_key_async("test").await.is_ok());
-        assert!(provider.get_key_async("test").await.is_ok());
+        provider.get_key_async("test").await?;
+        provider.get_key_async("test").await?;
+        Ok(())
     }
 }

@@ -11,15 +11,15 @@ use tokio::sync::Mutex;
 pub type ClientAsync = GenericClientAsync<GoogleKeyProvider>;
 
 pub struct GenericClientAsync<T> {
-    client_id: String,
+    client_ids: Vec<String>,
     key_provider: Arc<Mutex<T>>,
     check_expiration: bool,
 }
 
 impl<KP: Default> GenericClientAsync<KP> {
-    pub fn new(client_id: &str) -> Self {
+    pub fn new(client_ids: Vec<String>) -> Self {
         Self {
-            client_id: client_id.to_owned(),
+            client_ids,
             key_provider: Arc::new(Mutex::new(KP::default())),
             check_expiration: true,
         }
@@ -27,9 +27,9 @@ impl<KP: Default> GenericClientAsync<KP> {
 }
 
 impl<KP> GenericClientAsync<KP> {
-    pub fn new_with_provider(client_id: &str, provider: KP) -> Self {
+    pub fn new_with_provider(client_ids: Vec<String>, provider: KP) -> Self {
         Self {
-            client_id: client_id.to_string(),
+            client_ids,
             key_provider: Arc::new(Mutex::new(provider)),
             check_expiration: true,
         }
@@ -50,7 +50,7 @@ impl<KP: AsyncKeyProvider> GenericClientAsync<KP> {
         for<'a> P: Deserialize<'a> + Send + Sync,
     {
         let unverified_token =
-            UnverifiedToken::<P>::validate(token_string, self.check_expiration, &self.client_id)?;
+            UnverifiedToken::<P>::validate(token_string, self.check_expiration, &self.client_ids)?;
 
         let mut key_provider = self.key_provider.lock().await;
         unverified_token.verify_async(&mut *key_provider).await

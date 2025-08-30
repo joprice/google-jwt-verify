@@ -23,6 +23,16 @@ pub enum Error {
 
     #[error("Mutex poisoned")]
     MutexPoisoned,
+
+    #[error("Http error: {0:#?}")]
+    Http(String),
+}
+
+impl From<reqwest::Error> for Error {
+    fn from(err: reqwest::Error) -> Self {
+        let status = err.status();
+        Error::Http(format!("{err:#?} {status:?}"))
+    }
 }
 
 impl From<base64::DecodeError> for Error {
