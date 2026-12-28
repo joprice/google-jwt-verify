@@ -157,3 +157,19 @@ async fn test_id_token_async() {
         Some("fuchsnj@gmail.com".to_string())
     );
 }
+
+#[cfg(feature = "blocking")]
+#[test]
+pub fn test_tampered_signature_rejected() {
+    let client =
+        GenericClientBlocking::new_with_provider(vec![AUDIENCE.to_owned()], TestKeyProvider)
+            .unsafe_ignore_expiration();
+    let (body, sig) = TOKEN.rsplit_once('.').expect("token has a signature segment");
+    let mut sig = sig.as_bytes().to_vec();
+    sig[10] = if sig[10] == b'A' { b'B' } else { b'A' };
+    let tampered = format!("{body}.{}", String::from_utf8(sig).expect("ascii"));
+    assert_eq!(
+        client.verify_id_token(&tampered).map(|_| ()),
+        Err(Error::InvalidToken("invalid token"))
+    );
+}

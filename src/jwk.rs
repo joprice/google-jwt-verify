@@ -36,9 +36,9 @@ impl JsonWebKey {
                     .map_err(|_| Error::InvalidToken("unable decode JWK n (modulus)"))?;
                 let e: Vec<u8> = base64_decode(&self.e)
                     .map_err(|_| Error::InvalidToken("unable decode JWK e (exponent)"))?;
-                let pubkey = ring::signature::RsaPublicKeyComponents { n, e };
+                let pubkey = aws_lc_rs::signature::RsaPublicKeyComponents { n, e };
                 let res = pubkey.verify(
-                    &ring::signature::RSA_PKCS1_2048_8192_SHA256,
+                    &aws_lc_rs::signature::RSA_PKCS1_2048_8192_SHA256,
                     message,
                     signature_bytes,
                 );
